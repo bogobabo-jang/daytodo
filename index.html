@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일 관리</title>
   <style>
-    /* 3단계(디자인)에서 채운다. 1단계에서는 모양을 신경 쓰지 않는다. */
+    /* 3단계(디자인)에서 본격적으로 채운다. 지금은 기능이 눈에 보이는 데 꼭 필요한 것만 둔다. */
+    li.done .text { text-decoration: line-through; color: #888; }
+    #filters button[aria-pressed="true"] { font-weight: bold; }
   </style>
 </head>
 <body>
@@ -139,6 +141,13 @@
       return [...list].sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
     }
 
+    function createTextSpan(todo) {
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = todo.text;
+      return text;
+    }
+
     function renderList() {
       const inFilter = filter === FILTER_ALL ? todos : todos.filter(t => t.category === filter);
       const visible = sortByPriority(inFilter);
@@ -148,6 +157,14 @@
       for (const todo of visible) {
         const li = document.createElement('li');
         li.dataset.id = todo.id;
+        if (todo.done) li.classList.add('done');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'done-checkbox';
+        checkbox.checked = todo.done;
+        checkbox.setAttribute('aria-label', `완료 표시: ${todo.text}`);
+        li.appendChild(checkbox);
 
         const tag = document.createElement('span');
         tag.className = 'tag';
@@ -163,14 +180,7 @@
         priorityButton.setAttribute('aria-label', `중요도 ${todo.priority}, 누르면 바뀜`);
         li.appendChild(priorityButton);
 
-        if (todo.id === editingId) {
-          li.appendChild(createEditInput(todo));
-        } else {
-          const text = document.createElement('span');
-          text.className = 'text';
-          text.textContent = todo.text;
-          li.appendChild(text);
-        }
+        li.appendChild(todo.id === editingId ? createEditInput(todo) : createTextSpan(todo));
 
         const editButton = document.createElement('button');
         editButton.type = 'button';
@@ -178,6 +188,12 @@
         editButton.textContent = '수정';
         editButton.disabled = todo.id === editingId;
         li.appendChild(editButton);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'delete-button';
+        deleteButton.textContent = '삭제';
+        li.appendChild(deleteButton);
 
         list.appendChild(li);
       }
@@ -191,15 +207,42 @@
     }
 
     function addTodo(text, category, priority) {
-      todos.push({
+      const todo = {
         id: createId(),
         text,
         category: CATEGORIES.includes(category) ? category : CATEGORIES[0],
         priority: PRIORITIES.includes(priority) ? priority : DEFAULT_PRIORITY,
         done: false,
         createdAt: Date.now()
-      });
+      };
+      todos.push(todo);
+      // 지금 보기에 들어가지 않는 카테고리로 추가하면 항목이 사라진 것처럼 보이므로 [전체]로 돌린다.
+      if (filter !== FILTER_ALL && filter !== todo.category) filter = FILTER_ALL;
       saveTodos();
+      render();
+    }
+
+    // ---------- 완료 · 삭제 · 필터 ----------
+    function toggleDone(id) {
+      const todo = todos.find(t => t.id === id);
+      if (!todo) return;
+      todo.done = !todo.done;
+      saveTodos();
+      render();
+    }
+
+    // 확인 창 없이 바로 지운다.
+    function deleteTodo(id) {
+      if (editingId === id) editingId = null;
+      todos = todos.filter(t => t.id !== id);
+      saveTodos();
+      render();
+    }
+
+    function setFilter(next) {
+      filter = next;
+      // 특정 카테고리를 보는 중이면 새 할 일의 카테고리 기본값도 그 카테고리로 맞춘다.
+      if (CATEGORIES.includes(next)) document.getElementById('category-select').value = next;
       render();
     }
 
@@ -225,7 +268,9 @@
       }
     }
 
-    function commitEdit(id, value) {
+    // inPlace: 바깥을 눌러 저장할 때는 목록을 통째로 다시 그리지 않고 그 항목만 되돌린다.
+    // (통째로 다시 그리면 바깥에서 누른 버튼이 사라져서 그 클릭이 먹히지 않는다)
+    function commitEdit(id, value, inPlace = false) {
       const text = value.trim();
       const todo = todos.find(t => t.id === id);
       editingId = null;
@@ -233,7 +278,19 @@
         todo.text = text;
         saveTodos();
       }
-      render();
+      if (inPlace) restoreItem(id);
+      else render();
+    }
+
+    function restoreItem(id) {
+      const todo = todos.find(t => t.id === id);
+      const li = [...document.querySelectorAll('#todo-list li')].find(item => item.dataset.id === id);
+      if (!todo || !li) {
+        render();
+        return;
+      }
+      li.querySelector('.edit-input')?.replaceWith(createTextSpan(todo));
+      li.querySelector('.edit-button').disabled = false;
     }
 
     function cancelEdit() {
@@ -250,10 +307,10 @@
 
       // Enter·Esc 뒤 화면을 다시 그리면 blur가 또 오므로, 한 번만 처리한다.
       let finished = false;
-      const finish = commit => {
+      const finish = (commit, inPlace = false) => {
         if (finished) return;
         finished = true;
-        if (commit) commitEdit(todo.id, input.value);
+        if (commit) commitEdit(todo.id, input.value, inPlace);
         else cancelEdit();
       };
 
@@ -262,12 +319,11 @@
         if (e.key === 'Enter') finish(true);
         else if (e.key === 'Escape') finish(false);
       });
-      input.addEventListener('blur', () => finish(true));
+      input.addEventListener('blur', () => finish(true, true));
       return input;
     }
 
     // ---------- 시작 ----------
-    // 2단계(기능)에서 체크·삭제·필터 이벤트를 연결한다. (추가·수정·중요도 변경은 연결됨)
     // Enter 또는 [추가] → submit 이벤트 하나로 처리한다.
     document.getElementById('add-form').addEventListener('submit', e => {
       e.preventDefault();
@@ -283,15 +339,22 @@
       input.focus();
     });
 
+    document.getElementById('filters').addEventListener('click', e => {
+      const button = e.target.closest('button[data-filter]');
+      if (button) setFilter(button.dataset.filter);
+    });
+
+    // 항목은 render()마다 새로 만들어지므로 이벤트는 목록에 한 번만 달고 위임으로 처리한다.
     const todoList = document.getElementById('todo-list');
+    todoList.addEventListener('change', e => {
+      if (e.target.matches('.done-checkbox')) toggleDone(e.target.closest('li').dataset.id);
+    });
     todoList.addEventListener('click', e => {
-      const priorityButton = e.target.closest('.priority-button');
-      if (priorityButton) {
-        cyclePriority(priorityButton.closest('li').dataset.id);
-        return;
-      }
-      const button = e.target.closest('.edit-button');
-      if (button) startEdit(button.closest('li').dataset.id);
+      const id = e.target.closest('li')?.dataset.id;
+      if (!id) return;
+      if (e.target.closest('.priority-button')) cyclePriority(id);
+      else if (e.target.closest('.edit-button')) startEdit(id);
+      else if (e.target.closest('.delete-button')) deleteTodo(id);
     });
     todoList.addEventListener('dblclick', e => {
       const text = e.target.closest('.text');
