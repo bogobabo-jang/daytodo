@@ -23,6 +23,8 @@
       color: var(--text);
       font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
       line-height: 1.5;
+      /* 한글은 기본값이면 글자 중간에서 줄이 바뀌므로 문서 전체를 단어 단위로 */
+      word-break: keep-all;
     }
 
     /* 카테고리 색: 글자 이름도 함께 보이므로 색만으로 구분하지 않는다.
@@ -47,6 +49,15 @@
       box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
     }
     h1 { margin: 0 0 16px; font-size: 1.6rem; }
+    #save-warning {
+      margin: -4px 0 16px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+    }
 
     /* ---------- 공통 컨트롤 (손가락으로 누를 수 있게 높이 40~44px) ---------- */
     button, select, input[type="text"] { font: inherit; color: var(--text); }
@@ -134,9 +145,8 @@
     }
     .done-checkbox { grid-column: 1; grid-row: 1; width: 28px; height: 28px; margin: 0; accent-color: var(--c); cursor: pointer; }
     .text, .edit-input { grid-column: 2; grid-row: 1; min-width: 0; }
-    /* 한글은 기본값이면 글자 중간에서 줄이 바뀌므로 단어 단위(keep-all)로 바꾸고,
-       띄어쓰기 없는 아주 긴 글만 강제로 끊는다(anywhere). */
-    .text { font-size: 1.02rem; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+    /* 띄어쓰기 없는 아주 긴 글만 강제로 끊는다(anywhere). */
+    .text { font-size: 1.02rem; line-height: 1.4; overflow-wrap: anywhere; }
     .edit-input { width: 100%; min-height: 40px; border: 2px solid var(--c); border-radius: 8px; }
     .edit-button, .delete-button { grid-row: 1; min-width: 52px; }
     .edit-button { grid-column: 3; }
@@ -204,6 +214,9 @@
   <main id="app">
     <h1>할 일 관리</h1>
 
+    <!-- 저장이 막혔을 때만 보인다 -->
+    <p id="save-warning" role="alert" hidden>브라우저가 저장을 막고 있어요. 지금 적은 내용은 창을 닫거나 새로고침하면 사라져요.</p>
+
     <!-- 진행률: 전체 + 카테고리별 + 막대 -->
     <section id="progress" aria-label="진행률">
       <p id="progress-total">0/0 완료 (0%)</p>
@@ -261,7 +274,7 @@
     // ---------- 저장 ----------
     function isValidTodo(t) {
       return t !== null && typeof t === 'object'
-        && typeof t.id === 'string'
+        && typeof t.id === 'string' && t.id !== ''
         && typeof t.text === 'string'
         && CATEGORIES.includes(t.category)
         && typeof t.done === 'boolean'
@@ -275,19 +288,29 @@
         if (raw === null) return [];
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) return [];
+        // id가 겹치면 버튼이 엉뚱한 항목에 적용되므로 먼저 나온 항목만 남긴다.
+        const seen = new Set();
+        const unique = parsed.filter(isValidTodo).filter(t => {
+          if (seen.has(t.id)) return false;
+          seen.add(t.id);
+          return true;
+        });
         // 중요도가 없는(예전 형식) 항목은 '보통'으로 채운다.
-        return parsed.filter(isValidTodo)
-          .map(t => PRIORITIES.includes(t.priority) ? t : { ...t, priority: DEFAULT_PRIORITY });
+        return unique.map(t => PRIORITIES.includes(t.priority) ? t : { ...t, priority: DEFAULT_PRIORITY });
       } catch (e) {
         return [];
       }
     }
 
+    // 저장이 막히면(저장 공간 부족, 브라우저 설정 등) 화면 위에 알려서 사라지는 줄 모르고 쓰지 않게 한다.
     function saveTodos() {
+      const warning = document.getElementById('save-warning');
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+        warning.hidden = true;
       } catch (e) {
         console.warn('저장하지 못했어요:', e);
+        warning.hidden = false;
       }
     }
 
@@ -363,7 +386,7 @@
         tag.textContent = todo.category;
         li.appendChild(tag);
 
-        // 누르면 높음 → 보통 → 낮음 → 높음 순으로 바뀐다. 색은 3단계에서 data-priority로 입힌다.
+        // 누르면 높음 → 보통 → 낮음 → 높음 순으로 바뀐다. 색은 data-priority로 입힌다.
         const priorityButton = document.createElement('button');
         priorityButton.type = 'button';
         priorityButton.className = 'priority-button';

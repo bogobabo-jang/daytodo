@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-STEPS.md의 1~3단계(뼈대·기능·디자인)까지 끝났고, 남은 것은 4단계(점검)다. `index.html`에서 추가·체크·삭제·수정·카테고리 필터·진행률·중요도(선택·변경·정렬)가 모두 동작하고 localStorage에 저장되며, 카드형 화면과 카테고리·중요도 색이 입혀져 있다. 기획 문서는 두 개다.
+STEPS.md의 4단계(뼈대·기능·디자인·점검)가 모두 끝났다. 이후 변경은 요청에 따라 따로 한다. `index.html`에서 추가·체크·삭제·수정·카테고리 필터·진행률·중요도(선택·변경·정렬)가 모두 동작하고 localStorage에 저장되며, 카드형 화면과 카테고리·중요도 색이 입혀져 있다. 기획 문서는 두 개다.
 
 - `PRD.md` — 무엇을 만들지(기능 요구사항, 데이터 구조, 성공 기준). 동작·디자인 판단이 필요하면 여기를 기준으로 삼는다.
 - `STEPS.md` — 만드는 순서: 뼈대 → 기능 → 디자인 → 점검 4단계. 각 단계마다 "끝났는지 확인" 항목이 있다. 한 단계가 끝나면 브라우저에서 확인한 뒤 다음 단계로 간다.
@@ -18,12 +18,13 @@ STEPS.md의 1~3단계(뼈대·기능·디자인)까지 끝났고, 남은 것은 
 - 실행: `index.html`을 브라우저로 직접 연다. 검증은 브라우저와 개발자 도구 콘솔에서 PRD 9장 성공 기준을 수동으로 확인하는 방식이다.
 - Git: 이 PC에 Git for Windows를 winget으로 설치했다. 설치 직후에 열려 있던 셸에서는 `git`이 PATH에 없었으므로 `$env:Path += ";C:\Program Files\Git\cmd"`를 먼저 실행했다. 저장소 브랜치는 `main`, 작성자 설정은 이 저장소에만 적용돼 있다(전역 설정 아님).
 - Claude 앱의 브라우저 창에 `index.html`을 파일로 열면 localStorage가 막힌다(`SecurityError`). 저장·새로고침 유지를 확인하려면 `http://localhost`로 제공해야 한다. 이 PC에는 Python(Store 바로가기뿐)과 Node가 없어서 PowerShell `System.Net.HttpListener`로 `index.html`만 제공하는 임시 서버를 쓰면 된다.
+- 설치된 Edge·Chrome으로 파일 그대로 열린 모습을 확인하려면 헤드리스로 읽는다: `msedge.exe --headless=new --user-data-dir=<임시폴더> --virtual-time-budget=4000 --dump-dom file:///…/index.html` (Chrome도 같은 옵션). 같은 `--user-data-dir`로 `localStorage.setItem('daytodo.todos', …)`만 하는 임시 HTML을 먼저 열어 두면 `file://`의 저장 데이터를 읽는 것까지 볼 수 있다. 헤드리스 창은 폭이 500px 안팎보다 좁게 줄지 않아 360px 확인에는 맞지 않는다.
 
 ## 아키텍처 (PRD에서 정해진 것)
 
 `index.html` 한 파일에 HTML·CSS·JS가 모두 들어간다. 여러 곳을 읽어야 보이는 설계 결정은 다음과 같다.
 
-- **상태와 저장**: 메모리의 `todos` 배열과 현재 `filter`가 상태의 전부다. 변경(추가·삭제·체크·수정)이 일어날 때마다 즉시 localStorage 키 `daytodo.todos`에 JSON 배열로 저장한다. 저장 데이터가 없거나 깨져 있으면 오류 없이 빈 배열로 시작한다.
+- **상태와 저장**: 메모리의 `todos` 배열과 현재 `filter`가 상태의 전부다. 변경(추가·삭제·체크·수정)이 일어날 때마다 즉시 localStorage 키 `daytodo.todos`에 JSON 배열로 저장한다. 저장 데이터가 없거나 깨져 있으면 오류 없이 빈 배열로 시작하고, 일부만 깨졌으면 읽을 수 있는 항목만 남긴다(`isValidTodo`, id가 비었거나 겹치는 항목은 버림 — 안 그러면 버튼이 엉뚱한 항목에 적용되거나 항목을 지울 수 없다). `saveTodos()`가 실패하면 `#save-warning` 경고를 띄우고 성공하면 숨긴다. 저장은 변경 즉시이며 두 탭을 동시에 쓰는 경우는 다루지 않는다(나중에 저장한 탭이 덮어씀).
 - **항목 형태**: `{ id, text, category: "업무"|"개인"|"공부", priority: "높음"|"보통"|"낮음", done, createdAt }`. `todos` 배열과 저장 순서는 추가한 순서(오래된 순)로 유지하고, 화면에서만 `renderList()`가 `sortByPriority()`로 높음 → 보통 → 낮음 순 정렬한다(안정 정렬이라 같은 중요도끼리는 추가순). 항목 순서를 쓰는 코드는 `todos`가 아니라 정렬된 목록을 보는지 구분해서 다룬다. `loadTodos()`는 `priority`가 없거나 잘못된 항목을 "보통"으로 채운다(예전 저장 형식 호환).
 - **중요도 변경**: 항목의 `.priority-button`을 누르면 높음 → 보통 → 낮음 → 높음 순으로 바뀐다(`cyclePriority`), 바뀐 중요도에 맞게 항목이 다른 자리로 옮겨진다. 색은 `data-priority` 속성으로 입힌다.
 - **그리기**: `render()` 하나가 상태에서 화면 전체(목록, 필터 버튼 강조, 진행률)를 다시 그린다. 상태를 바꾼 뒤에는 저장하고 `render()`를 호출한다.
