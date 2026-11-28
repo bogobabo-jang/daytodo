@@ -1,0 +1,8 @@
+# 비밀 값이 들어가는 환경 파일은 깃허브에 올리지 않는다
+.env
+.env.*
+!.env.example
+
+# 이 PC에서만 쓰는 도구 설정(임시 미리보기 서버 설정 등)
+.claude/launch.json
+.claude/settings.local.json

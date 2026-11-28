@@ -5,189 +5,244 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일 관리</title>
   <style>
+    /* DESIGN.md(Sentry 스타일) 기준: 짙은 보라 밤하늘 바탕, 흰 반전 버튼.
+       삽화(스티커 마스코트), 별 무늬 질감, 그림자 장식, 형광 라임색 칩은 쓰지 않는다. */
+
     /* ---------- 기본 ---------- */
     :root {
-      color-scheme: light;
-      --text: #0f172a;
-      --muted: #64748b;
-      --line: #e2e8f0;
-      --accent: #334155;
+      color-scheme: dark;
+      --canvas: #1f1633;
+      --night: #150f23;
+      --hairline: #362d59;
+      --hairline-cool: #cfcfdb;
+      --white: #ffffff;
+      --muted: #bdb8c0;
+      --faint: rgba(255, 255, 255, 0.18);
+      --faint-hover: rgba(255, 255, 255, 0.26);
+      --pink: #fa7faa;
+      --violet-deep: #422082;
+      --violet-mid: #79628c;
+      --press: #efefef;
+      --ink-press: #1a1a1a;
+      --ring: #9dc1f5;
+      --font-body: Rubik, -apple-system, system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", Helvetica, Arial, sans-serif;
+      --font-display: "Sentry Display", Rubik, system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
     }
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
 
+    html { background: var(--canvas); }
     body {
       margin: 0;
-      padding: 20px 12px 40px;
-      background: #eef2f7;
-      color: var(--text);
-      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      padding: 40px 16px 64px;
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 16px;
+      font-weight: 500;
       line-height: 1.5;
       /* 한글은 기본값이면 글자 중간에서 줄이 바뀌므로 문서 전체를 단어 단위로 */
       word-break: keep-all;
     }
 
-    /* 카테고리 색: 글자 이름도 함께 보이므로 색만으로 구분하지 않는다.
-       --c: 진한 색(테두리·선택된 버튼), --c-bg: 연한 배경, --c-fg: 연한 배경 위 글자색 */
-    [data-category="업무"], #filters [data-filter="업무"] { --c: #2563eb; --c-bg: #dbeafe; --c-fg: #1e40af; }
-    [data-category="개인"], #filters [data-filter="개인"] { --c: #15803d; --c-bg: #dcfce7; --c-fg: #166534; }
-    [data-category="공부"], #filters [data-filter="공부"] { --c: #6d28d9; --c-bg: #ede9fe; --c-fg: #5b21b6; }
-    #filters [data-filter="전체"] { --c: #334155; --c-bg: #e2e8f0; --c-fg: #1e293b; }
+    /* 카테고리 색은 작은 점(--c) 하나로만 쓴다. 이름 글자도 항상 함께 보인다.
+       형광 라임색은 쓰지 않고, 보라·분홍·흰색으로 구분한다. */
+    [data-category="업무"], #filters [data-filter="업무"] { --c: #8f83e6; }
+    [data-category="개인"], #filters [data-filter="개인"] { --c: var(--pink); }
+    [data-category="공부"], #filters [data-filter="공부"] { --c: var(--white); }
 
-    /* 중요도 색: 카테고리(파랑·초록·보라)와 겹치지 않게 빨강·노랑·회색을 쓴다. */
-    [data-priority="높음"] { --p-bg: #fee2e2; --p-fg: #991b1b; --p-line: #fca5a5; }
-    [data-priority="보통"] { --p-bg: #fef3c7; --p-fg: #92400e; --p-line: #fcd34d; }
-    [data-priority="낮음"] { --p-bg: #e2e8f0; --p-fg: #334155; --p-line: #cbd5e1; }
-
-    /* ---------- 카드 ---------- */
-    #app {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 24px;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    #app { max-width: 600px; margin: 0 auto; }
+    h1 {
+      margin: 0 0 32px;
+      font-family: var(--font-display);
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1.2;
     }
-    h1 { margin: 0 0 16px; font-size: 1.6rem; }
     #save-warning {
-      margin: -4px 0 16px;
-      padding: 10px 14px;
-      font-size: 0.92rem;
-      color: #92400e;
-      background: #fef3c7;
-      border: 1px solid #fcd34d;
-      border-radius: 10px;
-    }
-
-    /* ---------- 공통 컨트롤 (손가락으로 누를 수 있게 높이 40~44px) ---------- */
-    button, select, input[type="text"] { font: inherit; color: var(--text); }
-    button {
-      min-height: 40px;
-      padding: 0 14px;
-      font-size: 0.95rem;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-    button:hover:not(:disabled) { background: #f1f5f9; }
-    button:disabled { opacity: 0.45; cursor: default; }
-    select, input[type="text"] {
-      min-height: 44px;
-      padding: 0 10px;
-      font-size: 1rem;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-    }
-    :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
-
-    /* ---------- 진행률 ---------- */
-    #progress {
-      padding: 14px 16px;
-      background: #f8fafc;
-      border: 1px solid var(--line);
+      margin: 0 0 20px;
+      padding: 12px 16px;
+      font-size: 14px;
+      color: var(--white);
+      background: var(--night);
+      border: 1px solid var(--pink);
       border-radius: 12px;
     }
-    #progress-total { margin: 0 0 10px; font-size: 1.2rem; font-weight: 700; }
-    #progress-bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
-    #progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
-    #progress-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+
+    /* ---------- 공통 컨트롤 ---------- */
+    button, select, input[type="text"] { font: inherit; }
+    button {
+      min-height: 40px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.29;
+      letter-spacing: 0.2px;
+      text-transform: uppercase;
+      color: var(--white);
+      background: var(--faint);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: var(--faint-hover); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    select {
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--white);
+      background: var(--violet-deep);
+      border: 1px solid #5b37a6;
+      border-radius: 8px;
+    }
+    option { color: var(--white); background: var(--canvas); }
+    input[type="text"] {
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--canvas);
+      background: var(--white);
+      border: 1px solid var(--hairline-cool);
+      border-radius: 6px;
+    }
+    input[type="text"]::placeholder { color: #6b6477; opacity: 1; }
+    input[type="text"]:focus { box-shadow: rgba(0, 0, 0, 0.15) 0 2px 10px inset; }
+    :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+    /* 반전 버튼(흰 바탕 + 어두운 글자): [추가], 선택된 필터, 중요도 높음 */
+    #add-button,
+    #filters button[aria-pressed="true"],
+    .priority-button[data-priority="높음"] {
+      font-weight: 700;
+      color: var(--canvas);
+      background: var(--white);
+      border-color: var(--white);
+    }
+    #add-button:hover:not(:disabled),
+    #filters button[aria-pressed="true"]:hover:not(:disabled),
+    .priority-button[data-priority="높음"]:hover:not(:disabled) { background: #f0f0f0; }
+    #add-button:active:not(:disabled),
+    #filters button[aria-pressed="true"]:active:not(:disabled),
+    .priority-button[data-priority="높음"]:active:not(:disabled) { color: var(--ink-press); background: var(--press); }
+
+    /* 카테고리 색 점 (필터 버튼, 진행률 칩, 항목의 카테고리 표시) */
+    #filters button:not([data-filter="전체"])::before,
+    #progress-categories li::before,
+    .tag::before {
+      content: "";
+      flex: none;
+      width: 8px;
+      height: 8px;
+      background: var(--c);
+      border-radius: 50%;
+    }
+
+    /* ---------- 진행률 ---------- */
+    #progress { padding: 24px; background: var(--night); border: 1px solid var(--hairline); border-radius: 18px; }
+    #progress-total { margin: 0 0 14px; font-family: var(--font-display); font-size: 24px; font-weight: 500; line-height: 1.25; }
+    #progress-bar { height: 8px; background: var(--hairline); border-radius: 9999px; overflow: hidden; }
+    #progress-fill { height: 100%; width: 0; background: var(--pink); border-radius: 9999px; transition: width 0.3s ease; }
+    #progress-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
     #progress-categories li {
-      padding: 4px 12px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--c-fg);
-      background: var(--c-bg);
-      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 14px;
+      line-height: 1.43;
+      background: var(--canvas);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
     }
 
     /* ---------- 입력 영역 ---------- */
-    #add-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+    #add-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 16px; }
     #todo-input { flex: 1 1 140px; min-width: 0; }
-    #todo-input:focus { border-color: var(--accent); }
-    #add-button {
-      min-width: 72px;
-      min-height: 44px;
-      font-weight: 700;
-      color: #fff;
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    #add-button:hover:not(:disabled) { background: #1e293b; }
+    #add-button { min-width: 80px; min-height: 44px; }
 
-    /* ---------- 필터 ---------- */
-    #filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    #filters button {
-      min-width: 64px;
-      font-weight: 600;
-      color: var(--c-fg);
-      background: #fff;
-      border: 1.5px solid var(--c);
-      border-radius: 999px;
-    }
-    #filters button[aria-pressed="true"] { color: #fff; background: var(--c); }
+    /* ---------- 필터: 고른 것은 흰 반전 버튼 ---------- */
+    #filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    #filters button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 64px; }
+    #filters button[aria-pressed="true"]::before { box-shadow: 0 0 0 2px var(--canvas); } /* 흰 버튼 위에서도 점이 보이게 하는 테두리 */
 
     /* ---------- 할 일 카드 ----------
        1행: 체크박스 | 글자 | [수정] [삭제]   2행: 카테고리 | 중요도 */
-    #todo-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    #todo-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
     #todo-list li {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto auto;
-      gap: 8px 10px;
+      gap: 10px 12px;
       align-items: center;
-      padding: 12px 12px 12px 14px;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-left: 6px solid var(--c);
+      padding: 16px;
+      background: var(--night);
+      border: 1px solid var(--hairline);
       border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
-    .done-checkbox { grid-column: 1; grid-row: 1; width: 28px; height: 28px; margin: 0; accent-color: var(--c); cursor: pointer; }
+    /* 어두운 바탕에서는 기본 체크박스 경계가 안 보여서 직접 그린다 */
+    .done-checkbox {
+      grid-column: 1; grid-row: 1;
+      display: grid;
+      place-content: center;
+      width: 26px;
+      height: 26px;
+      margin: 0;
+      background: transparent;
+      border: 2px solid var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .done-checkbox:checked { background: var(--pink); border-color: var(--pink); }
+    .done-checkbox:checked::after {
+      content: "";
+      width: 6px;
+      height: 12px;
+      border: solid var(--night);
+      border-width: 0 3px 3px 0;
+      transform: translateY(-1px) rotate(45deg);
+    }
     .text, .edit-input { grid-column: 2; grid-row: 1; min-width: 0; }
     /* 띄어쓰기 없는 아주 긴 글만 강제로 끊는다(anywhere). */
-    .text { font-size: 1.02rem; line-height: 1.4; overflow-wrap: anywhere; }
-    .edit-input { width: 100%; min-height: 40px; border: 2px solid var(--c); border-radius: 8px; }
-    .edit-button, .delete-button { grid-row: 1; min-width: 52px; }
+    .text { overflow-wrap: anywhere; }
+    .edit-input { width: 100%; min-height: 40px; }
+    .edit-button, .delete-button { grid-row: 1; min-width: 56px; }
     .edit-button { grid-column: 3; }
-    .delete-button { grid-column: 4; color: #b91c1c; border-color: #fecaca; }
+    .delete-button { grid-column: 4; }
     .tag {
       grid-column: 2; grid-row: 2; justify-self: start;
-      padding: 3px 10px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--c-fg);
-      background: var(--c-bg);
-      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 14px;
+      line-height: 1.43;
+      color: var(--muted);
+      background: var(--canvas);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
     }
+
+    /* 중요도: 높음 = 흰 반전 / 보통 = 보라 / 낮음 = 반투명 */
     .priority-button {
       position: relative;
       grid-column: 3 / span 2; grid-row: 2; justify-self: end;
       min-height: 32px;
-      padding: 0 12px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--p-fg);
-      background: var(--p-bg);
-      border: 1px solid var(--p-line);
-      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
     }
-    .priority-button:hover:not(:disabled) { background: var(--p-bg); filter: brightness(0.96); }
+    .priority-button[data-priority="보통"] { background: var(--violet-mid); border-color: #5e4a73; }
+    .priority-button[data-priority="보통"]:hover:not(:disabled) { background: #8a7199; }
     /* 보이는 크기는 작게, 누를 수 있는 영역은 44px 가까이 */
     .priority-button::after { content: ""; position: absolute; inset: -6px -4px; }
 
     /* 완료한 항목 */
-    #todo-list li.done { background: #f8fafc; }
+    #todo-list li.done { background: var(--canvas); }
     li.done .text { text-decoration: line-through; color: var(--muted); }
 
-    #empty-message {
-      margin: 0;
-      padding: 24px;
-      color: var(--muted);
-      text-align: center;
-      border: 2px dashed var(--line);
-      border-radius: 12px;
-    }
+    #empty-message { margin: 0; padding: 32px 16px; color: var(--muted); text-align: center; }
 
     /* ---------- 좁은 화면(휴대폰) ---------- */
     /* 입력 영역은 한 줄에 다 들어가지 않는 폭부터 세로로 쌓는다(선택 2개 → 입력창 → [추가]). */
@@ -196,13 +251,13 @@
       #todo-input, #add-button { grid-column: 1 / -1; }
     }
     @media (max-width: 480px) {
-      body { padding: 10px 10px 32px; }
-      #app { padding: 16px; border-radius: 14px; }
-      h1 { font-size: 1.4rem; }
-      #filters button { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+      body { padding: 24px 12px 48px; }
+      h1 { margin-bottom: 24px; font-size: 34px; }
+      #progress { padding: 16px; }
+      #filters button { flex: 1 1 0; min-width: 0; padding: 8px; }
       /* 버튼 폭을 줄여 글자 칸을 넓힌다. 높이는 손가락이 누르기 좋게 44px 유지 */
-      #todo-list li { gap: 8px; padding: 10px 10px 10px 12px; }
-      .edit-button, .delete-button { min-width: 44px; min-height: 44px; padding: 0 8px; }
+      #todo-list li { gap: 8px; padding: 12px; }
+      .edit-button, .delete-button { min-width: 48px; min-height: 44px; padding: 8px 12px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
