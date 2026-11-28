@@ -5,9 +5,199 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일 관리</title>
   <style>
-    /* 3단계(디자인)에서 본격적으로 채운다. 지금은 기능이 눈에 보이는 데 꼭 필요한 것만 둔다. */
-    li.done .text { text-decoration: line-through; color: #888; }
-    #filters button[aria-pressed="true"] { font-weight: bold; }
+    /* ---------- 기본 ---------- */
+    :root {
+      color-scheme: light;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #334155;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      padding: 20px 12px 40px;
+      background: #eef2f7;
+      color: var(--text);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+
+    /* 카테고리 색: 글자 이름도 함께 보이므로 색만으로 구분하지 않는다.
+       --c: 진한 색(테두리·선택된 버튼), --c-bg: 연한 배경, --c-fg: 연한 배경 위 글자색 */
+    [data-category="업무"], #filters [data-filter="업무"] { --c: #2563eb; --c-bg: #dbeafe; --c-fg: #1e40af; }
+    [data-category="개인"], #filters [data-filter="개인"] { --c: #15803d; --c-bg: #dcfce7; --c-fg: #166534; }
+    [data-category="공부"], #filters [data-filter="공부"] { --c: #6d28d9; --c-bg: #ede9fe; --c-fg: #5b21b6; }
+    #filters [data-filter="전체"] { --c: #334155; --c-bg: #e2e8f0; --c-fg: #1e293b; }
+
+    /* 중요도 색: 카테고리(파랑·초록·보라)와 겹치지 않게 빨강·노랑·회색을 쓴다. */
+    [data-priority="높음"] { --p-bg: #fee2e2; --p-fg: #991b1b; --p-line: #fca5a5; }
+    [data-priority="보통"] { --p-bg: #fef3c7; --p-fg: #92400e; --p-line: #fcd34d; }
+    [data-priority="낮음"] { --p-bg: #e2e8f0; --p-fg: #334155; --p-line: #cbd5e1; }
+
+    /* ---------- 카드 ---------- */
+    #app {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #fff;
+      border-radius: 18px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    }
+    h1 { margin: 0 0 16px; font-size: 1.6rem; }
+
+    /* ---------- 공통 컨트롤 (손가락으로 누를 수 있게 높이 40~44px) ---------- */
+    button, select, input[type="text"] { font: inherit; color: var(--text); }
+    button {
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: 0.95rem;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #f1f5f9; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    select, input[type="text"] {
+      min-height: 44px;
+      padding: 0 10px;
+      font-size: 1rem;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+    }
+    :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+    /* ---------- 진행률 ---------- */
+    #progress {
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    #progress-total { margin: 0 0 10px; font-size: 1.2rem; font-weight: 700; }
+    #progress-bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+    #progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+    #progress-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+    #progress-categories li {
+      padding: 4px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--c-fg);
+      background: var(--c-bg);
+      border-radius: 999px;
+    }
+
+    /* ---------- 입력 영역 ---------- */
+    #add-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+    #todo-input { flex: 1 1 140px; min-width: 0; }
+    #todo-input:focus { border-color: var(--accent); }
+    #add-button {
+      min-width: 72px;
+      min-height: 44px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    #add-button:hover:not(:disabled) { background: #1e293b; }
+
+    /* ---------- 필터 ---------- */
+    #filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    #filters button {
+      min-width: 64px;
+      font-weight: 600;
+      color: var(--c-fg);
+      background: #fff;
+      border: 1.5px solid var(--c);
+      border-radius: 999px;
+    }
+    #filters button[aria-pressed="true"] { color: #fff; background: var(--c); }
+
+    /* ---------- 할 일 카드 ----------
+       1행: 체크박스 | 글자 | [수정] [삭제]   2행: 카테고리 | 중요도 */
+    #todo-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    #todo-list li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      gap: 8px 10px;
+      align-items: center;
+      padding: 12px 12px 12px 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-left: 6px solid var(--c);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .done-checkbox { grid-column: 1; grid-row: 1; width: 28px; height: 28px; margin: 0; accent-color: var(--c); cursor: pointer; }
+    .text, .edit-input { grid-column: 2; grid-row: 1; min-width: 0; }
+    /* 한글은 기본값이면 글자 중간에서 줄이 바뀌므로 단어 단위(keep-all)로 바꾸고,
+       띄어쓰기 없는 아주 긴 글만 강제로 끊는다(anywhere). */
+    .text { font-size: 1.02rem; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+    .edit-input { width: 100%; min-height: 40px; border: 2px solid var(--c); border-radius: 8px; }
+    .edit-button, .delete-button { grid-row: 1; min-width: 52px; }
+    .edit-button { grid-column: 3; }
+    .delete-button { grid-column: 4; color: #b91c1c; border-color: #fecaca; }
+    .tag {
+      grid-column: 2; grid-row: 2; justify-self: start;
+      padding: 3px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--c-fg);
+      background: var(--c-bg);
+      border-radius: 999px;
+    }
+    .priority-button {
+      position: relative;
+      grid-column: 3 / span 2; grid-row: 2; justify-self: end;
+      min-height: 32px;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--p-fg);
+      background: var(--p-bg);
+      border: 1px solid var(--p-line);
+      border-radius: 999px;
+    }
+    .priority-button:hover:not(:disabled) { background: var(--p-bg); filter: brightness(0.96); }
+    /* 보이는 크기는 작게, 누를 수 있는 영역은 44px 가까이 */
+    .priority-button::after { content: ""; position: absolute; inset: -6px -4px; }
+
+    /* 완료한 항목 */
+    #todo-list li.done { background: #f8fafc; }
+    li.done .text { text-decoration: line-through; color: var(--muted); }
+
+    #empty-message {
+      margin: 0;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      border: 2px dashed var(--line);
+      border-radius: 12px;
+    }
+
+    /* ---------- 좁은 화면(휴대폰) ---------- */
+    /* 입력 영역은 한 줄에 다 들어가지 않는 폭부터 세로로 쌓는다(선택 2개 → 입력창 → [추가]). */
+    @media (max-width: 560px) {
+      #add-form { display: grid; grid-template-columns: 1fr 1fr; }
+      #todo-input, #add-button { grid-column: 1 / -1; }
+    }
+    @media (max-width: 480px) {
+      body { padding: 10px 10px 32px; }
+      #app { padding: 16px; border-radius: 14px; }
+      h1 { font-size: 1.4rem; }
+      #filters button { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+      /* 버튼 폭을 줄여 글자 칸을 넓힌다. 높이는 손가락이 누르기 좋게 44px 유지 */
+      #todo-list li { gap: 8px; padding: 10px 10px 10px 12px; }
+      .edit-button, .delete-button { min-width: 44px; min-height: 44px; padding: 0 8px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #progress-fill { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -17,7 +207,7 @@
     <!-- 진행률: 전체 + 카테고리별 + 막대 -->
     <section id="progress" aria-label="진행률">
       <p id="progress-total">0/0 완료 (0%)</p>
-      <div id="progress-bar"><div id="progress-fill"></div></div>
+      <div id="progress-bar" aria-hidden="true"><div id="progress-fill"></div></div>
       <ul id="progress-categories"></ul>
     </section>
 
@@ -123,6 +313,7 @@
       for (const category of CATEGORIES) {
         const inCategory = todos.filter(t => t.category === category);
         const li = document.createElement('li');
+        li.dataset.category = category; // 색을 입히기 위한 표시
         li.textContent = `${category} ${inCategory.filter(t => t.done).length}/${inCategory.length}`;
         list.appendChild(li);
       }
@@ -157,6 +348,7 @@
       for (const todo of visible) {
         const li = document.createElement('li');
         li.dataset.id = todo.id;
+        li.dataset.category = todo.category; // 색을 입히기 위한 표시
         if (todo.done) li.classList.add('done');
 
         const checkbox = document.createElement('input');
